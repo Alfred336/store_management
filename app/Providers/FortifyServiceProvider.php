@@ -40,6 +40,14 @@ class FortifyServiceProvider extends ServiceProvider
                         return redirect()->route('login');
                     }
 
+                    // If the session's intended URL is a Livewire update endpoint
+                    // (stored when a session expired mid-action), discard it so the
+                    // user lands on a real page instead of a 405 Method Not Allowed.
+                    $intended = session()->get('url.intended');
+                    if (is_string($intended) && str_contains($intended, '/livewire')) {
+                        session()->forget('url.intended');
+                    }
+
                     if ($user->can('dashboard.view')) {
                         return redirect()->intended(route('dashboard'));
                     }

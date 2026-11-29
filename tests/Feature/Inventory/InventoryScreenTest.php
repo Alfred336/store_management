@@ -659,3 +659,76 @@ test('cashier cannot call receive adjust transfer actions directly', function ()
         ->call('transfer')
         ->assertStatus(403);
 });
+
+// ─── receiveProductId: user-supplied from the form ────────────────────────────
+
+test('receive opened from header lets user select product via form and saves', function () {
+    $keeper = inventoryUser(['inventory.view', 'inventory.receive']);
+    $product = makeProduct(false);
+    $location = Location::factory()->create();
+    $keeper->locations()->sync([$location->id]);
+
+    Livewire::actingAs($keeper)->test(InventoryIndex::class)
+        ->call('openReceive')                                   // header button: no product pre-set
+        ->set('receiveProductId', $product->id)                 // user picks from the select
+        ->set('receiveLocationId', (string) $location->id)
+        ->set('receiveQuantity', '7.000')
+        ->call('receive')
+        ->assertHasNoErrors();
+
+    expect(
+        StockLevel::query()
+            ->where('product_id', $product->id)
+            ->where('location_id', $location->id)
+            ->value('quantity')
+    )->toBe('7.000');
+});
+
+test('receive with an inactive product id is rejected with a validation error', function () {
+    $keeper = inventoryUser(['inventory.view', 'inventory.receive']);
+    $product = makeProduct(false);
+    $product->update(['is_active' => false]);
+    $location = Location::factory()->create();
+    $keeper->locations()->sync([$location->id]);
+
+    Livewire::actingAs($keeper)->test(InventoryIndex::class)
+        ->call('openReceive')
+        ->set('receiveProductId', $product->id)
+        ->set('receiveLocationId', (string) $location->id)
+        ->set('receiveQuantity', '5.000')
+        ->call('receive')
+        ->assertHasErrors('receiveProductId');
+});
+
+test('receive with a soft-deleted product id is rejected with a validation error', function () {
+    $keeper = inventoryUser(['inventory.view', 'inventory.receive']);
+    $product = makeProduct(false);
+    $product->delete();
+    $location = Location::factory()->create();
+    $keeper->locations()->sync([$location->id]);
+
+    Livewire::actingAs($keeper)->test(InventoryIndex::class)
+        ->call('openReceive')
+        ->set('receiveProductId', $product->id)
+        ->set('receiveLocationId', (string) $location->id)
+        ->set('receiveQuantity', '5.000')
+        ->call('receive')
+        ->assertHasErrors('receiveProductId');
+});
+
+test('changing receiveProductId resets unit batch choice and batch id', function () {
+    $keeper = inventoryUser(['inventory.view', 'inventory.receive']);
+    $product1 = makeProduct(false);
+    $product2 = makeProduct(false);
+    $location = Location::factory()->create();
+
+    Livewire::actingAs($keeper)->test(InventoryIndex::class)
+        ->call('openReceive', $product1->id, (string) $location->id)
+        ->set('receiveUnitId', '99')
+        ->set('receiveBatchChoice', 'new')
+        ->set('receiveBatchId', '5')
+        ->set('receiveProductId', $product2->id)
+        ->assertSet('receiveUnitId', '')
+        ->assertSet('receiveBatchChoice', 'existing')
+        ->assertSet('receiveBatchId', '');
+});

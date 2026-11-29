@@ -19,6 +19,16 @@ class LocationSwitcher extends Component
     #[Locked]
     public int $currentId = 0;
 
+    /**
+     * The full URL of the page on which this component was first rendered.
+     * Captured once in mount() (which runs on the real page GET request) so
+     * that switchTo() can redirect back here even though it executes during a
+     * Livewire update POST, where request()->url() would return the update
+     * endpoint itself.
+     */
+    #[Locked]
+    public string $pageUrl = '';
+
     public function mount(LocationAccess $locationAccess): void
     {
         $user = auth()->user();
@@ -26,6 +36,7 @@ class LocationSwitcher extends Component
             return;
         }
         $this->currentId = $locationAccess->currentLocationId($user) ?? 0;
+        $this->pageUrl = request()->fullUrl();
     }
 
     public function switchTo(int $locationId, LocationAccess $locationAccess): void
@@ -36,8 +47,9 @@ class LocationSwitcher extends Component
         $locationAccess->setCurrentLocationId($user, $locationId);
         $this->currentId = $locationId;
 
-        // Redirect to the same page so all scoped reads start fresh.
-        $this->redirect(request()->url(), navigate: true);
+        // Redirect to the page URL captured during mount (the real page, not the
+        // Livewire update endpoint that would be in request()->url() right now).
+        $this->redirect($this->pageUrl, navigate: true);
     }
 
     public function render(LocationAccess $locationAccess): View

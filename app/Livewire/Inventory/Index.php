@@ -14,6 +14,7 @@ use App\Models\StockLevel;
 use App\Services\Access\LocationAccess;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
@@ -45,7 +46,6 @@ class Index extends Component
 
     // ─── Receive form ─────────────────────────────────────────────────────
 
-    #[Locked]
     public ?int $receiveProductId = null;
 
     public string $receiveLocationId = '';
@@ -145,6 +145,13 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function updatedReceiveProductId(): void
+    {
+        $this->receiveUnitId = '';
+        $this->receiveBatchChoice = 'existing';
+        $this->receiveBatchId = '';
+    }
+
     // ─── Receive ──────────────────────────────────────────────────────────
 
     public function openReceive(?int $productId = null, string $locationId = ''): void
@@ -161,15 +168,21 @@ class Index extends Component
     {
         abort_unless(auth()->user()?->can('inventory.receive'), 403);
 
-        $product = $this->receiveProductId !== null
-            ? Product::query()->findOrFail($this->receiveProductId)
-            : null;
+        // Validate the user-supplied product ID before trusting it.
+        $this->validate([
+            'receiveProductId' => [
+                'required', 'integer', 'min:1',
+                Rule::exists('products', 'id')->where('is_active', true)->whereNull('deleted_at'),
+            ],
+        ]);
+
+        $product = Product::query()->findOrFail($this->receiveProductId);
 
         $batchId = null;
         $batchNumber = null;
         $batchExpiry = null;
 
-        if ($product?->track_batches) {
+        if ($product->track_batches) {
             if ($this->receiveBatchChoice === 'existing') {
                 $this->validate(['receiveBatchId' => ['required', 'integer', 'min:1']]);
                 $batchId = (int) $this->receiveBatchId;
@@ -181,7 +194,6 @@ class Index extends Component
         }
 
         $this->validate([
-            'receiveProductId' => ['required', 'integer', 'min:1'],
             'receiveLocationId' => ['required', 'integer', 'min:1'],
             'receiveQuantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0'],
         ]);
