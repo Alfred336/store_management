@@ -6,6 +6,7 @@
     'trendLabel' => null,  // e.g. "vs yesterday"
     'href' => null,
     'color' => 'default',  // 'default'|'emerald'|'amber'|'red'|'blue'
+    'sparkline' => null,   // pass x-sparkline component via named slot $sparkline
 ])
 
 @php
@@ -57,4 +58,10 @@ $trendColor = $trendUp   ? 'text-emerald-600 dark:text-emerald-400'
             </div>
         @endif
     </div>
+
+    @if(isset($sparkline))
+        <div class="mt-3 -mx-1">
+            {{ $sparkline }}
+        </div>
+    @endif
 </article>

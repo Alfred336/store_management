@@ -1,5 +1,30 @@
 # Changelog
 
+## [Phase 6B: Sales by Product Report + Module KPI Strips + Dashboard Sparklines] - 2027-01-02
+
+### Added
+
+- **`SalesByProductService`** (`app/Services/Reports/SalesByProductService.php`): Aggregates posted invoice lines by product for a date range. `get()` returns ranked rows (by revenue or qty sold), totals, and a top-10 chart dataset. `dailyForProduct()` returns a zero-filled daily revenue series for a single product. Respects `$allowedIds` location access.
+- **`SalesByProductExport`** (`app/Exports/Reports/SalesByProductExport.php`): XLSX/CSV export with headings: rank, product, SKU, category, qty_sold, revenue, invoice_count, avg_price, share_pct.
+- **`Reports/Products/Index`** (`app/Livewire/Reports/Products/Index.php`): Livewire screen at `/reports/sales-by-product`. Filters: date range, location (scoped to `allowedLocations()`), category, rank-by. Renders table with share % bar, top-10 bar chart, Excel/CSV/PDF export buttons.
+- **PDF template** (`resources/views/reports/pdf/sales_by_product.blade.php`): A4 landscape table for DomPDF.
+- **Route** `GET /reports/sales-by-product` → `reports.sales_by_product`. `ReportPdfController` updated to handle `sales-by-product` slug.
+- **Sidebar**: "Sales by Product" link (tag icon) added under the Reports group.
+- **Sparkline component** (`resources/views/components/sparkline.blade.php` + `window.appSparkline` Alpine component in `resources/js/app.js`): Minimal Chart.js line chart with area fill; no axes/grid; listens for `@sparkline-update` events for Livewire-driven updates.
+- **`DashboardService` sparkline methods**: `sparklineSales()`, `sparklinePayments()`, `sparklineInvoices()`, `sparklineQuotations()` — each returns a zero-filled `{labels, series}` array for the last N days. Cache-keyed by days + location + `allowedKey()`.
+- **`DashboardService` module KPI methods**: `productKpis()`, `customerKpis()`, `quotationModuleKpis()`, `invoiceModuleKpis()`, `paymentModuleKpis()` — per-module summary KPIs shown at the top of each listing page.
+- **KPI strips** on module listing pages: `resources/views/livewire/{products,customers,invoicing,payments,quotations,inventory}/partials/kpi-strip.blade.php` — each included at the top of the module's `index.blade.php`; data passed from `render()` via `moduleKpis`.
+- **Dashboard sparklines**: `sales-kpis.blade.php` partial now includes `<x-sparkline>` for sales, invoices, and payments KPI cards.
+- **Tests** `tests/Feature/Reports/SalesByProductTest.php` (10 tests): authorization, revenue/qty ranking, draft/void exclusion, base-unit counting, location access, category filter, export downloads.
+- **Tests** `tests/Feature/Dashboard/SparklineKpiTest.php` (10 tests): `sparklineSales` series length and zero-fill, location filtering, `sparklinePayments`, and all four module KPI methods.
+
+### Changed
+
+- `DashboardService`: added four sparkline methods and five module KPI methods; `sparklineSales/Payments/Invoices/Quotations` all cache with `allowedKey()` suffix.
+- `Dashboard/Index.php`: passes `sparkSales`, `sparkPayments`, `sparkInvoices`, `sparkQuotations` to the view.
+- All six module `Index.php` components (`Products`, `Customers`, `Invoicing`, `Payments`, `Quotations`, `Inventory`): call the relevant `DashboardService` KPI method in `render()` and pass `moduleKpis` to the view.
+- `docs/ROUTING.md`, `docs/MODULES.md`: updated to reflect new route and report count.
+
 ## [Phase 3B + 4 + 5: Location Access — Payments, POS, Reports & Dashboard] - 2026-11-26
 
 ### Added

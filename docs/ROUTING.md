@@ -30,7 +30,8 @@ First-run setup is registered in the Initial setup section of `routes/web.php`, 
 | GET | `/reports/pos-sessions` | `reports.pos_sessions` | `App\Livewire\Reports\PosSessions\Index` |
 | GET | `/reports/inventory` | `reports.inventory` | `App\Livewire\Reports\Inventory\Index` |
 | GET | `/reports/voided-invoices` | `reports.voided_invoices` | `App\Livewire\Reports\VoidedInvoices\Index` |
-| GET | `/reports/{report}/pdf` | `reports.pdf` | `ReportPdfController` (A4 landscape DomPDF; slugs: `sales`, `vat`, `receivables`, `payments`, `pos-sessions`, `inventory`, `voided-invoices`) |
+| GET | `/reports/sales-by-product` | `reports.sales_by_product` | `App\Livewire\Reports\Products\Index` |
+| GET | `/reports/{report}/pdf` | `reports.pdf` | `ReportPdfController` (A4 landscape DomPDF; slugs: `sales`, `vat`, `receivables`, `payments`, `pos-sessions`, `inventory`, `voided-invoices`, `sales-by-product`) |
 | GET | `/admin/users` | `users.index` | `App\Livewire\Users\Index` |
 | GET | `/admin/roles` | `roles.index` | `App\Livewire\Roles\Index` |
 | GET | `/password/change` | `password.change` | `App\Livewire\Auth\ChangePassword` (auth only — separate group) |

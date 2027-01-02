@@ -33,7 +33,13 @@ $periodLabel = match ($period) {
         :trend="$salesChange"
         :trendLabel="$salesChange !== null ? abs($salesChange).'% '.$periodLabel : null"
         :href="auth()->user()?->can('invoices.view') ? route('invoices.index') : null"
-    />
+    >
+        @if(!empty($sparkSales['series']))
+            <x-slot name="sparkline">
+                <x-sparkline :series="$sparkSales['series']" :labels="$sparkSales['labels']" spark-key="sales" height="48" />
+            </x-slot>
+        @endif
+    </x-stat-card>
 
     <x-stat-card
         label="Number of Sales"
@@ -41,7 +47,13 @@ $periodLabel = match ($period) {
         icon="document-text"
         :trend="$countChange"
         :trendLabel="$countChange !== null ? abs($countChange).'% '.$periodLabel : null"
-    />
+    >
+        @if(!empty($sparkInvoices['series']))
+            <x-slot name="sparkline">
+                <x-sparkline :series="$sparkInvoices['series']" :labels="$sparkInvoices['labels']" spark-key="invoices" height="48" />
+            </x-slot>
+        @endif
+    </x-stat-card>
 
     <x-stat-card
         label="Average Sale"
@@ -57,5 +69,11 @@ $periodLabel = match ($period) {
         :trend="$paymentsChange"
         :trendLabel="$paymentsChange !== null ? abs($paymentsChange).'% '.$periodLabel : null"
         :href="auth()->user()?->can('viewAny', App\Models\Payment::class) ? route('payments.index') : null"
-    />
+    >
+        @if(!empty($sparkPayments['series']))
+            <x-slot name="sparkline">
+                <x-sparkline :series="$sparkPayments['series']" :labels="$sparkPayments['labels']" spark-key="payments" height="48" />
+            </x-slot>
+        @endif
+    </x-stat-card>
 </div>

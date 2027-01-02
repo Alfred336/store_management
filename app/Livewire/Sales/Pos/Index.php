@@ -14,6 +14,7 @@ use App\Models\PosHeldSale;
 use App\Models\PosSession;
 use App\Models\Product;
 use App\Services\Access\LocationAccess;
+use App\Services\Dashboard\DashboardService;
 use App\Services\Invoicing\InvoiceCalculator;
 use App\Services\Settings\Settings;
 use Flux\Flux;
@@ -597,12 +598,14 @@ class Index extends Component
             : null;
 
         $locations = app(LocationAccess::class)->allowedLocations(auth()->user());
+        $allowedIds = app(LocationAccess::class)->allowedLocationIds(auth()->user());
+        $posKpis = app(DashboardService::class)->posKpis((int) auth()->id(), $allowedIds);
 
         $currency = app(Settings::class)->get('business.currency', 'TZS');
 
         return view('livewire.sales.pos.index', compact(
             'session', 'productResults', 'productStockMap', 'heldSales',
-            'customerResults', 'selectedCustomer', 'locations', 'currency'
+            'customerResults', 'selectedCustomer', 'locations', 'currency', 'posKpis'
         ))->layout('layouts.pos');
     }
 

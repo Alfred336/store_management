@@ -11,6 +11,9 @@
         </x-slot:actions>
     </x-page-header>
 
+    {{-- KPI strip --}}
+    @include('livewire.products.partials.kpi-strip')
+
     {{-- Toolbar --}}
     <div class="flex flex-wrap items-end gap-3">
         <div class="min-w-0 flex-1">

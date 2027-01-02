@@ -12,6 +12,7 @@ use App\Models\Location;
 use App\Models\Product;
 use App\Models\StockLevel;
 use App\Services\Access\LocationAccess;
+use App\Services\Dashboard\DashboardService;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
@@ -389,6 +390,7 @@ class Index extends Component
 
         $access = app(LocationAccess::class);
         $allowedIds = $access->allowedLocationIds(auth()->user());
+        $moduleKpis = app(DashboardService::class)->inventoryKpis($allowedIds);
 
         $levels = $this->buildQuery($allowedIds)->paginate(50);
 
@@ -428,7 +430,8 @@ class Index extends Component
             'levels', 'lowStockIds', 'outOfStockIds',
             'locations', 'allActiveLocations', 'categories',
             'receiveBatches', 'receiveProduct',
-            'adjustProduct', 'transferProduct'
+            'adjustProduct', 'transferProduct',
+            'moduleKpis'
         ));
     }
 

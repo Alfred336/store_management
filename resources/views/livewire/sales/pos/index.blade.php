@@ -25,6 +25,12 @@
         </div>
     </div>
 
+    {{-- Today's stats bar --}}
+    <div class="flex items-center gap-6 border-b border-zinc-100 bg-zinc-50 px-4 py-1.5 text-xs text-zinc-500 dark:border-zinc-700/60 dark:bg-zinc-800/50 dark:text-zinc-400">
+        <span>Today: <strong class="text-zinc-700 dark:text-zinc-200">{{ $currency }} {{ number_format((float) $posKpis['today_sales']) }}</strong></span>
+        <span>Avg sale: <strong class="text-zinc-700 dark:text-zinc-200">{{ $currency }} {{ number_format((float) $posKpis['avg_sale']) }}</strong></span>
+    </div>
+
     {{-- Main area --}}
     @if ($activePanel === 'sale')
         <div class="flex flex-1 overflow-hidden">

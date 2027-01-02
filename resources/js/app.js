@@ -75,6 +75,78 @@ function decorateDatasets(type, datasets, colors) {
     });
 }
 
+/**
+ * Minimal sparkline: no axes, no grid, smooth line, light area fill in accent colour.
+ * Props: initialSeries (float[]), initialLabels (string[]), sparkKey (string|null).
+ * Livewire updates: dispatch({ type: 'sparkline-update', key, series, labels }).
+ */
+window.appSparkline = function (initialSeries, initialLabels, sparkKey) {
+    return {
+        chart: null,
+
+        init() {
+            const colors = chartColors(isDark());
+            this.chart = new Chart(this.$refs.canvas, {
+                type: 'line',
+                data: {
+                    labels: initialLabels,
+                    datasets: [{
+                        data: initialSeries,
+                        borderColor: colors.accent,
+                        backgroundColor: colors.accentBg,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 0,
+                        borderWidth: 1.5,
+                    }],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: (ctx) => ctx.parsed.y.toLocaleString(undefined, { maximumFractionDigits: 0 }),
+                            },
+                        },
+                    },
+                    scales: {
+                        x: { display: false },
+                        y: { display: false, beginAtZero: true },
+                    },
+                },
+            });
+
+            const obs = new MutationObserver(() => this.applyTheme());
+            obs.observe(document.documentElement, { attributeFilter: ['class'] });
+            this.$cleanup(() => { obs.disconnect(); this.chart?.destroy(); });
+        },
+
+        onUpdate(detail) {
+            if (!this.chart) return;
+            if (sparkKey && detail.key !== sparkKey) return;
+            const colors = chartColors(isDark());
+            this.chart.data.labels = detail.labels ?? [];
+            this.chart.data.datasets[0].data = detail.series ?? [];
+            this.chart.data.datasets[0].borderColor = colors.accent;
+            this.chart.data.datasets[0].backgroundColor = colors.accentBg;
+            this.chart.update();
+        },
+
+        applyTheme() {
+            if (!this.chart) return;
+            const colors = chartColors(isDark());
+            this.chart.data.datasets[0].borderColor = colors.accent;
+            this.chart.data.datasets[0].backgroundColor = colors.accentBg;
+            this.chart.update('none');
+        },
+    };
+};
+
 window.appChart = function (type, initialData) {
     return {
         chart: null,

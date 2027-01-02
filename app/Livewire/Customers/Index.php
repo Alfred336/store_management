@@ -8,6 +8,8 @@ use App\Livewire\Actions\Customers\GetCustomerStatement;
 use App\Livewire\Actions\Customers\ImportCustomers;
 use App\Livewire\Actions\Customers\UpdateCustomer;
 use App\Models\Customer;
+use App\Services\Access\LocationAccess;
+use App\Services\Dashboard\DashboardService;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
@@ -257,6 +259,9 @@ class Index extends Component
     {
         $this->authorize('viewAny', Customer::class);
 
+        $allowedIds = app(LocationAccess::class)->allowedLocationIds(auth()->user());
+        $moduleKpis = app(DashboardService::class)->customerKpis($allowedIds);
+
         $sortBy = in_array($this->sortBy, ['code', 'name', 'type', 'created_at'], true) ? $this->sortBy : 'name';
         $sortDirection = in_array($this->sortDirection, ['asc', 'desc'], true) ? $this->sortDirection : 'asc';
         $typeFilter = in_array($this->typeFilter, ['all', 'individual', 'business'], true) ? $this->typeFilter : 'all';
@@ -285,7 +290,7 @@ class Index extends Component
             $statement = $getCustomerStatement($selectedCustomer, 10, auth()->user());
         }
 
-        return view('livewire.customers.index', compact('customers', 'selectedCustomer', 'statement'));
+        return view('livewire.customers.index', compact('customers', 'selectedCustomer', 'statement', 'moduleKpis'));
     }
 
     /** @return array<string, mixed> */

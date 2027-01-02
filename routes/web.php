@@ -21,6 +21,7 @@ use App\Livewire\Quotations\Index as QuotationsIndex;
 use App\Livewire\Reports\Inventory\Index as ReportInventoryIndex;
 use App\Livewire\Reports\Payments\Index as ReportPaymentsIndex;
 use App\Livewire\Reports\PosSessions\Index as ReportPosSessionsIndex;
+use App\Livewire\Reports\Products\Index as ReportProductsIndex;
 use App\Livewire\Reports\Receivables\Index as ReportReceivablesIndex;
 use App\Livewire\Reports\Sales\Index as ReportSalesIndex;
 use App\Livewire\Reports\Vat\Index as ReportVatIndex;
@@ -94,6 +95,7 @@ Route::middleware(['auth'])->group(function (): void {
 
     // Reports: view screens and PDF export.
     Route::livewire('reports/sales', ReportSalesIndex::class)->name('reports.sales');
+    Route::livewire('reports/sales-by-product', ReportProductsIndex::class)->name('reports.sales_by_product');
     Route::livewire('reports/vat', ReportVatIndex::class)->name('reports.vat');
     Route::livewire('reports/receivables', ReportReceivablesIndex::class)->name('reports.receivables');
     Route::livewire('reports/payments', ReportPaymentsIndex::class)->name('reports.payments');

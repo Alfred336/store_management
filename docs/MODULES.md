@@ -128,8 +128,9 @@
   - **POS Sessions** (`/reports/pos-sessions`): Paginated closed sessions with opening/expected/counted cash and variance, filtered by date and location.
   - **Inventory** (`/reports/inventory`): Current stock on hand with estimated stock value (quantity × selling_price), filterable by location and category.
   - **Voided Invoices Audit** (`/reports/voided-invoices`): Paginated voided invoices within a date range, with who voided and why.
+  - **Sales by Product** (`/reports/sales-by-product`): Posted invoice lines grouped by product, ranked by revenue or qty sold. Columns: rank, product, SKU, category, qty sold (base units), revenue, sale count, avg price, share %. Top-10 bar chart. `SalesByProductService` also exposes `dailyForProduct()` for per-product trends.
 - **Exports**: Excel (XLSX) and CSV via `maatwebsite/excel ^4.0` using `FromCollection`, `WithHeadings`, `WithMapping`. All text values sanitized against formula injection (`safeText()`).
-- **PDF Export**: `ReportPdfController` renders any of the 7 reports as A4 landscape via DomPDF with company header from `Settings` and filter summary on the document.
+- **PDF Export**: `ReportPdfController` renders any of the 8 reports as A4 landscape via DomPDF with company header from `Settings` and filter summary on the document.
 - **Timezone**: Date boundaries use Africa/Dar_es_Salaam for `voided_at` and POS session `opened_at` date casting; `issue_date` and `received_at` are stored as dates (no TZ conversion needed).
 - **Permissions**: `reports.view` (Admin, Storekeeper, Viewer), `reports.export` (Admin only). Authorized in `mount()` and every export action.
 

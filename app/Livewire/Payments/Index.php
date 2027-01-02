@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Access\LocationAccess;
+use App\Services\Dashboard\DashboardService;
 use App\Services\Money\Money;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -330,6 +331,9 @@ class Index extends Component
     {
         $this->authorize('viewAny', Payment::class);
 
+        $allowedIds = app(LocationAccess::class)->allowedLocationIds(auth()->user());
+        $moduleKpis = app(DashboardService::class)->paymentModuleKpis($allowedIds);
+
         $sortBy = in_array($this->sortBy, ['received_at', 'number', 'amount', 'status'], true) ? $this->sortBy : 'received_at';
         $sortDir = in_array($this->sortDirection, ['asc', 'desc'], true) ? $this->sortDirection : 'desc';
 
@@ -408,6 +412,7 @@ class Index extends Component
             'detailPayment' => $detailPayment,
             'detailCredit' => $detailCredit,
             'methods' => ['cash', 'mobile_money', 'bank_transfer', 'cheque', 'card'],
+            'moduleKpis' => $moduleKpis,
         ]);
     }
 

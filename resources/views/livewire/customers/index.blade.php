@@ -15,6 +15,9 @@
         </div>
     </div>
 
+    {{-- KPI strip --}}
+    @include('livewire.customers.partials.kpi-strip')
+
     @can('create', App\Models\Customer::class)
         <form wire:submit="importCustomers" class="flex flex-wrap items-end gap-3 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
             <div class="min-w-64 flex-1"><flux:input type="file" wire:model="importFile" label="Import customers (CSV or Excel)" accept=".csv,.txt,.xls,.xlsx" /></div>

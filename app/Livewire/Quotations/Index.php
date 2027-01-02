@@ -18,6 +18,7 @@ use App\Models\Product;
 use App\Models\Quotation;
 use App\Models\StockLevel;
 use App\Services\Access\LocationAccess;
+use App\Services\Dashboard\DashboardService;
 use App\Services\Invoicing\InvoiceCalculator;
 use App\Services\Quotations\QuotationDocumentData;
 use App\Services\Settings\Settings;
@@ -665,6 +666,8 @@ class Index extends Component
             ->paginate(20);
 
         $locations = app(LocationAccess::class)->allowedLocations(auth()->user());
+        $allowedIds = app(LocationAccess::class)->allowedLocationIds(auth()->user());
+        $moduleKpis = app(DashboardService::class)->quotationModuleKpis($allowedIds);
 
         // Compute live totals for the form.
         $liveTotals = null;
@@ -771,6 +774,7 @@ class Index extends Component
             'productResults',
             'convertCustomerResults',
             'selectedQuotation',
+            'moduleKpis',
         ));
     }
 

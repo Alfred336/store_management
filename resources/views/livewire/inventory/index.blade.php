@@ -9,6 +9,9 @@
         @endcan
     </div>
 
+    {{-- KPI strip --}}
+    @include('livewire.inventory.partials.kpi-strip')
+
     {{-- Filters --}}
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <x-search-input label="Search" placeholder="Name, SKU, barcode" :current-value="$search" />

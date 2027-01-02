@@ -91,6 +91,12 @@ class Index extends Component
             $data['salesByDayChart'] = $cashier ? ['labels' => [], 'datasets' => []] : $svc->salesByDay($locId, $allowedIds);
             $data['salesByCatChart'] = $cashier ? ['labels' => [], 'datasets' => []] : $svc->salesByCategory($period, $locId, $allowedIds);
             $data['paymentsByMethod'] = $cashier ? ['labels' => [], 'datasets' => []] : $svc->paymentsByMethod($period, $locId, $allowedIds);
+            // Sparklines: 30-day trend series (always last-30, not period-filtered)
+            $empty = ['labels' => [], 'series' => []];
+            $data['sparkSales'] = $cashier ? $empty : $svc->sparklineSales(30, $locId, $allowedIds);
+            $data['sparkPayments'] = $cashier ? $empty : $svc->sparklinePayments(30, $locId, $allowedIds);
+            $data['sparkInvoices'] = $cashier ? $empty : $svc->sparklineInvoices(30, $locId, $allowedIds);
+            $data['sparkQuotations'] = $cashier ? $empty : $svc->sparklineQuotations(30, $locId, $allowedIds);
         }
 
         if ($this->canViewInventory()) {

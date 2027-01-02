@@ -79,6 +79,7 @@
                         :expanded="request()->routeIs('reports.*')"
                     >
                         <flux:sidebar.item icon="chart-bar" :href="route('reports.sales')" :current="request()->routeIs('reports.sales')" wire:navigate>{{ __('Sales Summary') }}</flux:sidebar.item>
+                        <flux:sidebar.item icon="tag" :href="route('reports.sales_by_product')" :current="request()->routeIs('reports.sales_by_product')" wire:navigate>{{ __('Sales by Product') }}</flux:sidebar.item>
                         <flux:sidebar.item icon="document-chart-bar" :href="route('reports.vat')" :current="request()->routeIs('reports.vat')" wire:navigate>{{ __('VAT Summary') }}</flux:sidebar.item>
                         <flux:sidebar.item icon="clock" :href="route('reports.receivables')" :current="request()->routeIs('reports.receivables')" wire:navigate>{{ __('Receivables Aging') }}</flux:sidebar.item>
                         <flux:sidebar.item icon="banknotes" :href="route('reports.payments')" :current="request()->routeIs('reports.payments')" wire:navigate>{{ __('Payments by Method') }}</flux:sidebar.item>

@@ -14,6 +14,7 @@ use App\Models\InvoiceDocument;
 use App\Models\Location;
 use App\Models\Product;
 use App\Services\Access\LocationAccess;
+use App\Services\Dashboard\DashboardService;
 use App\Services\Invoicing\InvoiceCalculator;
 use Carbon\Carbon;
 use Flux\Flux;
@@ -578,6 +579,8 @@ class Index extends Component
 
         // Active locations scoped to what this user may access
         $locations = app(LocationAccess::class)->allowedLocations(auth()->user());
+        $allowedIds = app(LocationAccess::class)->allowedLocationIds(auth()->user());
+        $moduleKpis = app(DashboardService::class)->invoiceModuleKpis($allowedIds);
 
         // Invoice details (eager-loaded only when details panel is open)
         $selectedInvoice = null;
@@ -615,7 +618,7 @@ class Index extends Component
             'invoices', 'customerResults', 'productResults',
             'liveTotals', 'stockHints', 'locations',
             'selectedInvoice', 'issuingInvoice',
-            'printDocuments'
+            'printDocuments', 'moduleKpis'
         ));
     }
 

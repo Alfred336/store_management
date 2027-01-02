@@ -451,6 +451,450 @@ class DashboardService
         });
     }
 
+    // ─── Sparkline series ─────────────────────────────────────────────────
+
+    /**
+     * Daily sales totals for the last $days days (zero-filled).
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{labels: list<string>, series: list<float>}
+     */
+    public function sparklineSales(int $days, ?int $locationId, ?array $allowedIds = null): array
+    {
+        $key = "dashboard:spark_sales:{$days}:{$locationId}:".$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($days, $locationId, $allowedIds): array {
+            return $this->buildDailySparkline(
+                $days, $locationId, $allowedIds,
+                'invoices', 'issued_at', 'SUM(total)', self::POSTED
+            );
+        });
+    }
+
+    /**
+     * Daily payment totals for the last $days days (zero-filled).
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{labels: list<string>, series: list<float>}
+     */
+    public function sparklinePayments(int $days, ?int $locationId, ?array $allowedIds = null): array
+    {
+        $key = "dashboard:spark_payments:{$days}:{$locationId}:".$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($days, $locationId, $allowedIds): array {
+            return $this->buildDailySparkline(
+                $days, $locationId, $allowedIds,
+                'payments', 'received_at', 'SUM(amount)', null, 'active'
+            );
+        });
+    }
+
+    /**
+     * Daily new-quotation count for the last $days days (zero-filled).
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{labels: list<string>, series: list<float>}
+     */
+    public function sparklineQuotations(int $days, ?int $locationId, ?array $allowedIds = null): array
+    {
+        $key = "dashboard:spark_quotations:{$days}:{$locationId}:".$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($days, $locationId, $allowedIds): array {
+            return $this->buildDailySparkline(
+                $days, $locationId, $allowedIds,
+                'quotations', 'created_at', 'COUNT(*)', null
+            );
+        });
+    }
+
+    /**
+     * Daily invoice count (posted) for the last $days days (zero-filled).
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{labels: list<string>, series: list<float>}
+     */
+    public function sparklineInvoices(int $days, ?int $locationId, ?array $allowedIds = null): array
+    {
+        $key = "dashboard:spark_invoices:{$days}:{$locationId}:".$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($days, $locationId, $allowedIds): array {
+            return $this->buildDailySparkline(
+                $days, $locationId, $allowedIds,
+                'invoices', 'issued_at', 'COUNT(*)', self::POSTED
+            );
+        });
+    }
+
+    /**
+     * Shared helper: group rows by calendar day, zero-fill gaps.
+     *
+     * @param  list<int>|null  $allowedIds
+     * @param  literal-string  $table
+     * @param  literal-string  $dateCol
+     * @param  literal-string  $aggregate
+     * @param  list<string>|null  $statusFilter  null = no status filter; list = whereIn('status', ...)
+     * @param  string|null  $singleStatus  for tables with a single status column value
+     * @return array{labels: list<string>, series: list<float>}
+     */
+    private function buildDailySparkline(
+        int $days,
+        ?int $locationId,
+        ?array $allowedIds,
+        string $table,
+        string $dateCol,
+        string $aggregate,
+        ?array $statusFilter = null,
+        ?string $singleStatus = null,
+    ): array {
+        $tz = config('app.timezone', 'UTC');
+        $start = Carbon::now($tz)->subDays($days - 1)->startOfDay();
+        $end = Carbon::now($tz)->endOfDay();
+
+        if ($allowedIds === []) {
+            $labels = [];
+            $series = [];
+            for ($i = $days - 1; $i >= 0; $i--) {
+                $labels[] = Carbon::now($tz)->subDays($i)->format('j M');
+                $series[] = 0.0;
+            }
+
+            return ['labels' => $labels, 'series' => $series];
+        }
+
+        /** @var literal-string $daySql */
+        $daySql = "DATE({$dateCol} AT TIME ZONE 'UTC' AT TIME ZONE ?) as day, COALESCE({$aggregate}, 0) as val";
+
+        $q = DB::table($table)
+            ->where($dateCol, '>=', $start->toDateTimeString())
+            ->where($dateCol, '<=', $end->toDateTimeString())
+            ->selectRaw($daySql, [$tz])
+            ->groupByRaw('1')
+            ->orderByRaw('1');
+
+        if ($statusFilter !== null) {
+            $q->whereIn('status', $statusFilter);
+        } elseif ($singleStatus !== null) {
+            $q->where('status', $singleStatus);
+        }
+
+        if ($locationId !== null) {
+            $q->where('location_id', $locationId);
+        }
+
+        if ($allowedIds !== null) {
+            $q->whereIn('location_id', $allowedIds);
+        }
+
+        $rows = $q->get()->keyBy('day');
+        $labels = [];
+        $series = [];
+
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = Carbon::now($tz)->subDays($i)->format('Y-m-d');
+            $labels[] = Carbon::parse($day)->format('j M');
+            $row = $rows->get($day);
+            $series[] = $row !== null ? (float) $row->val : 0.0;
+        }
+
+        return ['labels' => $labels, 'series' => $series];
+    }
+
+    // ─── Module KPIs ──────────────────────────────────────────────────────
+
+    /**
+     * Product catalogue KPIs for the Products module strip.
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{active: int, out_of_stock: int, low_stock: int, stock_value: string}
+     */
+    public function productKpis(?array $allowedIds = null): array
+    {
+        $key = 'module:products:'.$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($allowedIds): array {
+            if ($allowedIds === []) {
+                return ['active' => 0, 'out_of_stock' => 0, 'low_stock' => 0, 'stock_value' => '0.00'];
+            }
+
+            $active = DB::table('products')->where('is_active', true)->whereNull('deleted_at')->count();
+
+            $outOfStock = DB::table('products')
+                ->where('is_active', true)
+                ->whereNull('deleted_at')
+                ->whereNotExists(function ($q) use ($allowedIds): void {
+                    $q->select(DB::raw('1'))->from('stock_levels as sl')
+                        ->whereColumn('sl.product_id', 'products.id')
+                        ->where('sl.quantity', '>', 0);
+                    if ($allowedIds !== null) {
+                        $q->whereIn('sl.location_id', $allowedIds);
+                    }
+                })
+                ->count();
+
+            $lowStock = DB::table(function ($q) use ($allowedIds): void {
+                $q->from('products')
+                    ->leftJoin('stock_levels as sl', function ($j) use ($allowedIds): void {
+                        $j->on('sl.product_id', '=', 'products.id');
+                        if ($allowedIds !== null) {
+                            $j->whereIn('sl.location_id', $allowedIds);
+                        }
+                    })
+                    ->where('products.is_active', true)->whereNull('products.deleted_at')
+                    ->whereRaw('products.reorder_level > 0')
+                    ->groupBy('products.id', 'products.reorder_level')
+                    ->havingRaw('COALESCE(SUM(sl.quantity), 0) > 0')
+                    ->havingRaw('COALESCE(SUM(sl.quantity), 0) <= products.reorder_level')
+                    ->select('products.id');
+            }, 'ls')
+                ->count();
+
+            // Stock value = SUM(quantity * selling_price) at allowed locations
+            $svQ = DB::table('stock_levels')
+                ->join('products', 'products.id', '=', 'stock_levels.product_id')
+                ->where('products.is_active', true)
+                ->whereNull('products.deleted_at')
+                ->where('stock_levels.quantity', '>', 0)
+                ->selectRaw('COALESCE(SUM(stock_levels.quantity * products.selling_price), 0) as val');
+            if ($allowedIds !== null) {
+                $svQ->whereIn('stock_levels.location_id', $allowedIds);
+            }
+            $stockValue = (string) ($svQ->value('val') ?? '0');
+
+            return [
+                'active' => $active,
+                'out_of_stock' => $outOfStock,
+                'low_stock' => $lowStock,
+                'stock_value' => number_format((float) $stockValue, 2),
+            ];
+        });
+    }
+
+    /**
+     * Customer KPIs for the Customers module strip.
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{active: int, with_balance: int, total_receivables: string, overdue_count: int}
+     */
+    public function customerKpis(?array $allowedIds = null): array
+    {
+        $key = 'module:customers:'.$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($allowedIds): array {
+            if ($allowedIds === []) {
+                return ['active' => 0, 'with_balance' => 0, 'total_receivables' => '0.00', 'overdue_count' => 0];
+            }
+
+            $active = DB::table('customers')->where('is_active', true)->count();
+
+            $baseQ = DB::table('invoices')
+                ->whereIn('status', ['issued', 'partially_paid']);
+            if ($allowedIds !== null) {
+                $baseQ->whereIn('location_id', $allowedIds);
+            }
+
+            $withBalance = (int) ($baseQ->clone()->distinct('customer_id')->count('customer_id'));
+            $totalRec = (string) ($baseQ->clone()->selectRaw('COALESCE(SUM(total - amount_paid), 0) as v')->value('v') ?? '0');
+            $overdue = (int) ($baseQ->clone()->where('due_date', '<', Carbon::today()->toDateString())->distinct('customer_id')->count('customer_id'));
+
+            return [
+                'active' => $active,
+                'with_balance' => $withBalance,
+                'total_receivables' => number_format((float) $totalRec, 2),
+                'overdue_count' => $overdue,
+            ];
+        });
+    }
+
+    /**
+     * Quotation KPIs for the Quotations module strip.
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{open_count: int, open_value: string, conversion_rate: string, expired_count: int}
+     */
+    public function quotationModuleKpis(?array $allowedIds = null): array
+    {
+        $key = 'module:quotations:'.$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($allowedIds): array {
+            if ($allowedIds === []) {
+                return ['open_count' => 0, 'open_value' => '0.00', 'conversion_rate' => '0.0', 'expired_count' => 0];
+            }
+
+            $baseQ = DB::table('quotations');
+            if ($allowedIds !== null) {
+                $baseQ->whereIn('location_id', $allowedIds);
+            }
+
+            $open = $baseQ->clone()->whereIn('status', ['draft', 'sent'])
+                ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total), 0) as val')
+                ->first();
+
+            $expired = (int) ($baseQ->clone()->where('status', 'expired')->count());
+
+            // Conversion rate: accepted / (accepted + rejected + expired + sent) this month
+            $monthStart = Carbon::now()->startOfMonth()->toDateString();
+            $closedThisMonth = $baseQ->clone()
+                ->whereIn('status', ['accepted', 'converted', 'rejected', 'expired'])
+                ->where('updated_at', '>=', $monthStart)
+                ->count();
+            $acceptedThisMonth = $baseQ->clone()
+                ->whereIn('status', ['accepted', 'converted'])
+                ->where('updated_at', '>=', $monthStart)
+                ->count();
+            $convRate = $closedThisMonth > 0
+                ? number_format(($acceptedThisMonth / $closedThisMonth) * 100, 1)
+                : '0.0';
+
+            return [
+                'open_count' => (int) ($open->cnt ?? 0),
+                'open_value' => number_format((float) ($open->val ?? '0'), 2),
+                'conversion_rate' => $convRate,
+                'expired_count' => $expired,
+            ];
+        });
+    }
+
+    /**
+     * Invoice KPIs for the Invoices module strip.
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{issued_month: int, value_month: string, unpaid_count: int, overdue_count: int}
+     */
+    public function invoiceModuleKpis(?array $allowedIds = null): array
+    {
+        $key = 'module:invoices:'.$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($allowedIds): array {
+            if ($allowedIds === []) {
+                return ['issued_month' => 0, 'value_month' => '0.00', 'unpaid_count' => 0, 'overdue_count' => 0];
+            }
+
+            $monthStart = Carbon::now()->startOfMonth()->toDateTimeString();
+            $monthEnd = Carbon::now()->endOfMonth()->toDateTimeString();
+
+            $baseQ = DB::table('invoices');
+            if ($allowedIds !== null) {
+                $baseQ->whereIn('location_id', $allowedIds);
+            }
+
+            $thisMonth = $baseQ->clone()
+                ->whereIn('status', self::POSTED)
+                ->where('issued_at', '>=', $monthStart)
+                ->where('issued_at', '<=', $monthEnd)
+                ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total), 0) as val')
+                ->first();
+
+            $unpaid = (int) ($baseQ->clone()->whereIn('status', ['issued', 'partially_paid'])->count());
+            $overdue = (int) ($baseQ->clone()
+                ->whereIn('status', ['issued', 'partially_paid'])
+                ->where('due_date', '<', Carbon::today()->toDateString())
+                ->count());
+
+            return [
+                'issued_month' => (int) ($thisMonth->cnt ?? 0),
+                'value_month' => number_format((float) ($thisMonth->val ?? '0'), 2),
+                'unpaid_count' => $unpaid,
+                'overdue_count' => $overdue,
+            ];
+        });
+    }
+
+    /**
+     * Payment KPIs for the Payments module strip.
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{received_month: string, top_method: string, reversed_month: int}
+     */
+    public function paymentModuleKpis(?array $allowedIds = null): array
+    {
+        $key = 'module:payments:'.$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($allowedIds): array {
+            if ($allowedIds === []) {
+                return ['received_month' => '0.00', 'top_method' => '—', 'reversed_month' => 0];
+            }
+
+            $monthStart = Carbon::now()->startOfMonth()->toDateTimeString();
+            $monthEnd = Carbon::now()->endOfMonth()->toDateTimeString();
+
+            $baseQ = DB::table('payments');
+            if ($allowedIds !== null) {
+                $baseQ->whereIn('location_id', $allowedIds);
+            }
+
+            $received = (string) ($baseQ->clone()
+                ->where('status', 'active')
+                ->where('received_at', '>=', $monthStart)
+                ->where('received_at', '<=', $monthEnd)
+                ->sum('amount'));
+
+            $topMethodRow = $baseQ->clone()
+                ->where('status', 'active')
+                ->where('received_at', '>=', $monthStart)
+                ->where('received_at', '<=', $monthEnd)
+                ->selectRaw('method, SUM(amount) as total')
+                ->groupBy('method')
+                ->orderByDesc('total')
+                ->first();
+
+            $reversed = (int) ($baseQ->clone()
+                ->where('status', 'reversed')
+                ->where('received_at', '>=', $monthStart)
+                ->where('received_at', '<=', $monthEnd)
+                ->count());
+
+            return [
+                'received_month' => number_format((float) $received, 2),
+                'top_method' => $topMethodRow !== null ? ucfirst((string) $topMethodRow->method) : '—',
+                'reversed_month' => $reversed,
+            ];
+        });
+    }
+
+    /**
+     * POS KPIs for the POS module strip (today, user-scoped).
+     *
+     * @param  list<int>|null  $allowedIds
+     * @return array{today_sales: string, avg_sale: string, session_open: bool}
+     */
+    public function posKpis(int $userId, ?array $allowedIds = null): array
+    {
+        $key = "module:pos:{$userId}:".$this->allowedKey($allowedIds);
+
+        return Cache::remember($key, self::TTL, function () use ($userId, $allowedIds): array {
+            if ($allowedIds === []) {
+                return ['today_sales' => '0.00', 'avg_sale' => '0.00', 'session_open' => false];
+            }
+
+            $todayStart = Carbon::today()->toDateTimeString();
+            $todayEnd = Carbon::today()->endOfDay()->toDateTimeString();
+
+            $q = DB::table('invoices')
+                ->whereIn('status', self::POSTED)
+                ->where('issued_at', '>=', $todayStart)
+                ->where('issued_at', '<=', $todayEnd)
+                ->where('issued_by', $userId);
+            if ($allowedIds !== null) {
+                $q->whereIn('location_id', $allowedIds);
+            }
+
+            $row = $q->selectRaw('COALESCE(SUM(total), 0) as total, COUNT(*) as cnt')->first();
+            $cnt = (int) ($row->cnt ?? 0);
+            $total = (string) ($row->total ?? '0');
+
+            $sessionOpen = DB::table('pos_sessions')
+                ->where('user_id', $userId)
+                ->where('status', 'open')
+                ->exists();
+
+            return [
+                'today_sales' => number_format((float) $total, 2),
+                'avg_sale' => $cnt > 0 ? number_format((float) bcdiv($total, (string) $cnt, 2), 2) : '0.00',
+                'session_open' => $sessionOpen,
+            ];
+        });
+    }
+
     // ─── Cache helper ─────────────────────────────────────────────────────
 
     /**

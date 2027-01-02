@@ -8,6 +8,7 @@ use App\Services\Reports\InventoryReportService;
 use App\Services\Reports\PaymentsByMethodService;
 use App\Services\Reports\PosSessionsService;
 use App\Services\Reports\ReceivablesAgingService;
+use App\Services\Reports\SalesByProductService;
 use App\Services\Reports\SalesSummaryService;
 use App\Services\Reports\VatSummaryService;
 use App\Services\Reports\VoidedInvoicesService;
@@ -27,7 +28,7 @@ use Illuminate\Support\Facades\Gate;
  */
 class ReportPdfController extends Controller
 {
-    private const REPORTS = ['sales', 'vat', 'receivables', 'payments', 'pos-sessions', 'inventory', 'voided-invoices'];
+    private const REPORTS = ['sales', 'sales-by-product', 'vat', 'receivables', 'payments', 'pos-sessions', 'inventory', 'voided-invoices'];
 
     public function __invoke(
         string $report,
@@ -40,6 +41,7 @@ class ReportPdfController extends Controller
         PosSessionsService $posSessions,
         InventoryReportService $inventoryReport,
         VoidedInvoicesService $voidedInvoices,
+        SalesByProductService $salesByProduct,
     ): Response {
         Gate::authorize('reports.view');
         abort_unless(in_array($report, self::REPORTS, true), 404);
@@ -72,6 +74,17 @@ class ReportPdfController extends Controller
         $allowedIds = $access->allowedLocationIds($user);
 
         $data = match ($report) {
+            'sales-by-product' => (function () use ($request, $salesByProduct, $locationId, $allowedIds, $company, $filters, $from, $to): array {
+                $categoryId = $request->filled('categoryId') ? (int) $request->input('categoryId') : null;
+                $rankBy = in_array($request->input('rankBy'), ['revenue', 'qty'], true) ? $request->input('rankBy') : 'revenue';
+                $result = $salesByProduct->get($from, $to, $locationId, $categoryId, $rankBy, $allowedIds);
+
+                return array_merge($result, [
+                    'company' => $company,
+                    'filters' => array_merge($filters, ['rank_by' => $rankBy]),
+                    'title' => 'Sales by Product',
+                ]);
+            })(),
             'sales' => array_merge(
                 $salesSummary->get($from, $to, $locationId, $allowedIds),
                 ['company' => $company, 'filters' => $filters, 'title' => 'Sales Summary']

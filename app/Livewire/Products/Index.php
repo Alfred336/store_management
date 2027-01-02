@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Unit;
 use App\Services\Access\LocationAccess;
+use App\Services\Dashboard\DashboardService;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rule;
@@ -278,6 +279,7 @@ class Index extends Component
 
         $access = app(LocationAccess::class);
         $allowedIds = $access->allowedLocationIds(auth()->user());
+        $moduleKpis = app(DashboardService::class)->productKpis($allowedIds);
 
         $sortBy = in_array($this->sortBy, ['sku', 'name', 'total_qty', 'reorder_level'], true) ? $this->sortBy : 'name';
         $sortDirection = in_array($this->sortDirection, ['asc', 'desc'], true) ? $this->sortDirection : 'asc';
@@ -334,7 +336,7 @@ class Index extends Component
 
         $hasMovements = $editingProduct?->stockMovements()->exists() ?? false;
 
-        return view('livewire.products.index', compact('products', 'lowStockIds', 'outOfStockIds', 'selected', 'categories', 'units', 'editingProduct', 'hasMovements'));
+        return view('livewire.products.index', compact('products', 'lowStockIds', 'outOfStockIds', 'selected', 'categories', 'units', 'editingProduct', 'hasMovements', 'moduleKpis'));
     }
 
     /**
